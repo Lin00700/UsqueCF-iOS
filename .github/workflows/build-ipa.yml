@@ -1,0 +1,133 @@
+name: Build UsqueCF IPA
+
+# 无签名 IPA：GitHub Actions 上编译 sing-box Libbox + XcodeGen 生成工程 + archive，
+# 产物带 ad-hoc 权限（packet-tunnel / App Group），交给全能签重签后安装。
+
+on:
+  push:
+    branches: [ main, 'fix/**' ]
+  workflow_dispatch:
+
+concurrency:
+  group: usquecf-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          xcodebuild -version
+          sw_vers
+          uname -m
+          python3 --version
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: 编译 Libbox（sing-box 1.11.x）
+        run: |
+          set -euo pipefail
+          TAG=$(git ls-remote --tags --refs https://github.com/SagerNet/sing-box.git 'refs/tags/v1.11.*' \
+            | awk -F/ '{print $3}' | grep -E '^v1\.11\.[0-9]+$' | sort -V | tail -1)
+          echo "sing-box tag: $TAG"
+          git clone --depth 1 --branch "$TAG" https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sing-box"
+          cd "$RUNNER_TEMP/sing-box"
+          GM=$(grep 'sagernet/gomobile' go.mod | head -1 | awk '{print $2}')
+          GM=${GM:-v0.1.4}
+          echo "gomobile: $GM"
+          go install -v github.com/sagernet/gomobile/cmd/gomobile@$GM
+          go install -v github.com/sagernet/gomobile/cmd/gobind@$GM
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          (go run ./cmd/internal/build_libbox -target apple -platform ios || go run ./cmd/internal/build_libbox -target apple)
+          ls -d Libbox.xcframework
+          mv Libbox.xcframework "$GITHUB_WORKSPACE/"
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate --spec project.yml
+
+      - name: 校验版本号 / Bundle ID / App Group
+        run: python3 Tools/check_versions.py
+
+      - name: 生成配置并用真正的 sing-box 校验
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/configs"
+          swiftc -O \
+            Shared/Model/ProxyNode.swift \
+            Shared/Model/HostValidator.swift \
+            Shared/Model/Warp.swift \
+            Shared/Model/EndpointSubscription.swift \
+            Shared/Model/RoutingRule.swift \
+            Shared/Model/EncryptedDNS.swift \
+            Shared/Model/Scene.swift \
+            Shared/Model/LogSanitizer.swift \
+            Shared/Model/AppEnv.swift \
+            Shared/Engine/SingBoxConfig.swift \
+            Shared/Engine/ConfigBuilder.swift \
+            Tests/ConfigCheck/main.swift \
+            -o "$RUNNER_TEMP/config-check"
+          "$RUNNER_TEMP/config-check" "$RUNNER_TEMP/configs"
+          cd "$RUNNER_TEMP/sing-box"
+          for config in "$RUNNER_TEMP"/configs/*.json; do
+            echo "== sing-box check $(basename "$config")"
+            go run ./cmd/sing-box check -c "$config"
+          done
+
+      - name: 归档（无签名）
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project UsqueCF.xcodeproj \
+            -scheme UsqueCF \
+            -sdk iphoneos \
+            -archivePath build/App.xcarchive \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=NO
+
+      - name: 写入 ad-hoc 权限（重签工具会保留）
+        run: |
+          set -euo pipefail
+          APP=$(ls -d build/App.xcarchive/Products/Applications/*.app)
+          echo "APP=$APP"
+          if [ -d "$APP/PlugIns/UsqueCFTunnel.appex" ]; then
+            codesign -f -s - --entitlements UsqueCFTunnel.entitlements "$APP/PlugIns/UsqueCFTunnel.appex"
+          fi
+          if [ -d "$APP/PlugIns/UsqueCFControl.appex" ]; then
+            codesign -f -s - "$APP/PlugIns/UsqueCFControl.appex"
+          fi
+          codesign -f -s - --entitlements UsqueCF.entitlements "$APP"
+          echo "== 隧道扩展权限"
+          codesign -d --entitlements :- "$APP/PlugIns/UsqueCFTunnel.appex" || true
+
+      - name: 打包并校验 IPA
+        run: |
+          set -euo pipefail
+          mkdir -p Payload
+          APP=$(ls -d build/App.xcarchive/Products/Applications/*.app)
+          cp -R "$APP" Payload/
+          zip -qry UsqueCF-unsigned.ipa Payload
+          python3 Tools/verify_ipa.py "Payload/$(basename "$APP")" UsqueCF-unsigned.ipa
+          shasum -a 256 UsqueCF-unsigned.ipa | tee checksum.txt
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: UsqueCF-unsigned-ipa
+          path: |
+            UsqueCF-unsigned.ipa
+            checksum.txt
+          if-no-files-found: error
+          retention-days: 30
