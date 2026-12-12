@@ -1,0 +1,7 @@
+build/
+build-*/
+build-tests/
+build-configcheck/
+*.xcworkspace/xcuserdata/
+.DS_Store
+*.o
