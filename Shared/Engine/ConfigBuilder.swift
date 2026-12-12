@@ -374,6 +374,41 @@ enum ConfigBuilder {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// 连接前的自检：返回人类可读的问题列表，空数组表示可以连。
+    static func problems(_ plan: TunnelPlan) -> [String] {
+        var issues: [String] = []
+        if plan.chain.enabled {
+            if !plan.chain.isRunnable(resolveNode: { plan.node(id: $0) }, resolveWarp: { plan.warp(id: $0) }) {
+                issues.append("链式代理没配完整：入口和落地都要选齐，且不能是同一个节点")
+            }
+        }
+        if let warp = plan.mainWarp, !warp.isComplete {
+            issues.append("WARP 账号「\(warp.name)」的私钥 / 对公钥不是 32 字节 base64，或入口没填好")
+        }
+        if plan.chain.enabled, plan.chain.entryKind == .warp,
+           let entry = plan.warp(id: plan.chain.entryWarpProfileID), !entry.isComplete {
+            issues.append("链式入口的 WARP 账号没填好")
+        }
+        if plan.chain.enabled, plan.chain.exitKind == .warp,
+           let exit = plan.warp(id: plan.chain.exitWarpProfileID), !exit.isComplete {
+            issues.append("链式落地的 WARP 账号没填好")
+        }
+        let chainRunnable = plan.chain.isRunnable(resolveNode: { plan.node(id: $0) }, resolveWarp: { plan.warp(id: $0) })
+        let hasProxy = plan.nodes.contains(where: SingBoxConfig.isSupported)
+            || chainRunnable
+            || (plan.mainWarp?.isComplete ?? false)
+        if !hasProxy && !plan.adBlock && plan.rules.filter(\.enabled).isEmpty {
+            issues.append("没有可用节点 / WARP 账号，也没有拦截规则")
+        }
+        if !DNSValidator.isValid(plan.dns.proxyServer) {
+            issues.append("代理侧 DNS 地址格式不对")
+        }
+        if !DNSValidator.isValid(plan.dns.directServer) {
+            issues.append("直连侧 DNS 地址格式不对")
+        }
+        return issues
+    }
+
     static func dedupe(_ values: [String]) -> [String] {
         var seen = Set<String>()
         var out: [String] = []

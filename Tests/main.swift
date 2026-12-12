@@ -238,6 +238,30 @@ do {
 check((try? EndpointSubscriptionParser.validate(urlString: "https://example.com/" + String(repeating: "a", count: 2100))) == nil,
       "拒绝超长 URL")
 
+// MARK: - Cloudflare 优选 IP
+
+section("Cloudflare 优选 IP")
+let sampled = EdgeOptimizer.sample(count: 8, seed: 42)
+checkEqual(sampled.count, 8, "抽样数量")
+checkEqual(Set(sampled).count, 8, "抽样去重")
+check(sampled.allSatisfy { HostValidator.isPublicIPv4($0) }, "抽样都是公网 IPv4")
+check(sampled.allSatisfy { ip in
+    EdgeOptimizer.ranges.contains { range in
+        guard let value = HostValidator.ipv4Value(ip) else { return false }
+        let mask: UInt32 = range.prefix >= 32 ? .max : (UInt32.max << (32 - range.prefix))
+        return (value & mask) == (range.base & mask)
+    }
+}, "抽样落在 Cloudflare 官方网段内")
+checkEqual(EdgeOptimizer.sample(count: 5, seed: 42), Array(sampled.prefix(5)), "同种子可复现")
+check(EdgeOptimizer.sample(count: 5, seed: 99) != Array(sampled.prefix(5)), "不同种子不同结果")
+check(!EdgeOptimizer.ranges.contains { $0.prefix < 13 }, "网段前缀合理")
+checkEqual(EdgeOptimizer.string(EdgeOptimizer.ipv4("104.16.1.7")), "104.16.1.7", "IP 还原")
+let edgeResults = [EdgeProbeResult(ip: "104.16.1.7", milliseconds: 30, error: nil),
+                   EdgeProbeResult(ip: "104.16.1.8", milliseconds: nil, error: "超时"),
+                   EdgeProbeResult(ip: "104.16.1.9", milliseconds: 12, error: nil)]
+check(edgeResults[1].label == "超时", "失败结果文案")
+check(edgeResults[0].isReachable && !edgeResults[1].isReachable, "可达性判断")
+
 // MARK: - 分流规则与广告清单
 
 section("分流规则")
@@ -449,6 +473,23 @@ let redacted = ConfigBuilder.redacted(configText)
 check(!redacted.contains("11111111-2222-3333-4444-555555555555"), "导出隐藏 UUID")
 check(redacted.contains("203.0.113.9"), "导出保留服务器地址便于排查")
 check(redacted.contains("\"uuid\" : \"••••\"") || redacted.contains("\"uuid\":\"••••\""), "UUID 占位符")
+
+section("连接前自检")
+check(ConfigBuilder.problems(planWith(nodes: [node], scene: scene)).isEmpty, "正常配置没有告警")
+var idle = TunnelPlan()
+idle.adBlock = false
+check(ConfigBuilder.problems(idle).contains { $0.contains("没有可用节点") }, "空配置提示没有节点")
+var badWarp = TunnelPlan()
+badWarp.warpProfiles = [WarpProfile(name: "坏", tier: .free, privateKey: "short", peerPublicKey: "short")]
+badWarp.warpProfileID = badWarp.warpProfiles[0].id
+check(ConfigBuilder.problems(badWarp).contains { $0.contains("32 字节 base64") }, "私钥长度不对时提示")
+check(!WarpProfile.looksLikeKey("short"), "短密钥判定")
+check(WarpProfile.looksLikeKey("aGVsbG8td29ybGQtcHJpdmF0ZS1rZXktMzJieXRlcyE="), "32 字节 base64 判定")
+var badDNS = TunnelPlan()
+badDNS.nodes = [node]
+badDNS.selectedNodeID = node.id
+badDNS.dns = EncryptedDNS(proxyServer: "ftp://x", directServer: "https://223.5.5.5/dns-query")
+check(ConfigBuilder.problems(badDNS).contains { $0.contains("代理侧 DNS") }, "DNS 格式错误提示")
 
 // MARK: - 诊断
 

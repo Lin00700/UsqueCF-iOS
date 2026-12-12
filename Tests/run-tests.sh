@@ -23,6 +23,7 @@ $CORE/Model/EndpointSubscription.swift $CORE/Model/RoutingRule.swift $CORE/Model
 $CORE/Model/Scene.swift $CORE/Model/Diagnostics.swift $CORE/Model/LogSanitizer.swift $CORE/Model/AppEnv.swift \
 $CORE/Engine/SingBoxConfig.swift $CORE/Engine/ConfigBuilder.swift \
 $CORE/Net/Blake2s.swift $CORE/Net/WireGuardHandshake.swift $CORE/Net/WarpRegistrar.swift \
+$CORE/Net/EdgeOptimizer.swift \
 $ROOT/Tests/main.swift"
 
 FLAGS="-Xcc -fmodule-map-file=$TOOLCHAIN/usr/lib/swift/linux/x86_64/glibc.modulemap \

@@ -7,6 +7,7 @@ struct NodesView: View {
     @State private var showImport = false
     @State private var showScanner = false
     @State private var editing: ProxyNode?
+    @State private var edgeNode: ProxyNode?
     @State private var importText = ""
     @State private var subscriptionURL = ""
     @State private var isFetching = false
@@ -78,6 +79,13 @@ struct NodesView: View {
                     } label: {
                         Label("扫描二维码", systemImage: "qrcode.viewfinder")
                     }
+                    Divider()
+                    Button {
+                        edgeNode = state.selectedNode
+                    } label: {
+                        Label("Cloudflare 优选 IP", systemImage: "globe.asia.australia")
+                    }
+                    .disabled(state.selectedNode == nil)
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -95,6 +103,11 @@ struct NodesView: View {
         .sheet(item: $editing) { node in
             NavigationStack {
                 NodeEditorView(node: node)
+            }
+        }
+        .sheet(item: $edgeNode) { node in
+            NavigationStack {
+                EdgeIPView(node: node)
             }
         }
     }

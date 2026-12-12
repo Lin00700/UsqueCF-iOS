@@ -133,16 +133,9 @@ final class VPNManager: ObservableObject {
         let plan = state.currentPlan
         let json = ConfigBuilder.build(plan)
         lastConfigJSON = json
-        if plan.selectedNode == nil && plan.warpProfileID == nil && !plan.chain.enabled {
-            // 没有代理也可以连（「仅广告拦截」场景），但至少要有拦截用途
-            if !plan.adBlock && plan.rules.filter(\.enabled).isEmpty {
-                error = "还没有可用节点或 WARP 账号，也没有拦截规则，没什么可连的"
-                return
-            }
-        }
-        if plan.chain.enabled,
-           !plan.chain.isRunnable(resolveNode: { plan.node(id: $0) }, resolveWarp: { plan.warp(id: $0) }) {
-            error = "链式代理还没配置完整：入口和落地都要选齐"
+        let issues = ConfigBuilder.problems(plan)
+        if let first = issues.first {
+            error = first
             return
         }
         guard let extensionID = extensionBundleID else {

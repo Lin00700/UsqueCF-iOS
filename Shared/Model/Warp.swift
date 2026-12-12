@@ -61,7 +61,16 @@ struct WarpProfile: Codable, Identifiable, Hashable {
     }
 
     var isComplete: Bool {
-        !privateKey.isEmpty && !peerPublicKey.isEmpty && !endpointHost.isEmpty && (1...65535).contains(endpointPort)
+        !endpointHost.isEmpty && (1...65535).contains(endpointPort)
+            && Self.looksLikeKey(privateKey) && Self.looksLikeKey(peerPublicKey)
+    }
+
+    /// WireGuard 密钥必须是 base64 的 32 字节；长度不对直接判为未填好，
+    /// 免得把整份 sing-box 配置写坏、连接时才失败。
+    static func looksLikeKey(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data = Data(base64Encoded: trimmed) else { return false }
+        return data.count == 32
     }
 
     /// 生成 sing-box 的 wireguard 出站。`endpoint` 为端点订阅里选中的入口。
