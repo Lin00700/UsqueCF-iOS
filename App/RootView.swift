@@ -31,6 +31,7 @@ struct RootView: View {
     @EnvironmentObject private var vpn: VPNManager
     @State private var tab = 0
     @State private var showSettings = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $tab) {
@@ -74,6 +75,11 @@ struct RootView: View {
             NavigationStack { SettingsView() }
         }
         .onAppear { AppEnv.sharedDefaults.set(state.skin.rawValue, forKey: "appearance.skin") }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                Task { await state.refreshAllDueSubscriptions() }
+            }
+        }
         .onChange(of: state.skin) { newValue in
             AppEnv.sharedDefaults.set(newValue.rawValue, forKey: "appearance.skin")
         }

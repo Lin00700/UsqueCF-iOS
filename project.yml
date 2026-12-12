@@ -90,6 +90,11 @@ targets:
     platform: iOS
     sources:
       - path: Control
+    entitlements:
+      path: UsqueCFControl.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+        com.apple.security.application-groups: [group.com.lin.usquecf]
     info:
       path: UsqueCFControl-Info.plist
       properties:

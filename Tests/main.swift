@@ -402,6 +402,13 @@ checkEqual((chainConfig["route"] as? [String: Any])?["final"] as? String, "proxy
 let chainSummary = ConfigBuilder.summary(chainPlan)
 check(chainSummary.contains { $0.contains("通道") || $0.contains("→") || $0.contains("链路") }, "链路摘要可读")
 
+// 链式模式：选择器只暴露链的落地，不能绕过前置入口
+let chainSelectors = chainOutbounds.filter { ($0["type"] as? String) == "selector" }
+checkEqual(chainSelectors.count, 1, "链式只生成一个 proxy 选择器")
+checkEqual(chainSelectors.first?["default"] as? String, SingBoxConfig.nodeTag(node), "链式默认走落地节点")
+checkEqual((chainSelectors.first?["outbounds"] as? [String])?.contains("auto") ?? true, false, "链式不提供绕过入口的 auto 组")
+check(!chainOutbounds.contains { ($0["tag"] as? String) == "warp" }, "链式不再额外生成裸 WARP 出站")
+
 // 无节点时不应生成悬空 detour
 var emptyPlan = TunnelPlan()
 emptyPlan.directFinal = true

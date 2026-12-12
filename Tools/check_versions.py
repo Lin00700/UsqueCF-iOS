@@ -39,7 +39,7 @@ def main():
         if short and build and (short, build) != expected:
             problems.append(f"{name} 版本与 project.yml 不一致")
 
-    for name in ["UsqueCF.entitlements", "UsqueCFTunnel.entitlements"]:
+    for name in ["UsqueCF.entitlements", "UsqueCFTunnel.entitlements", "UsqueCFControl.entitlements"]:
         path = ROOT / name
         if not path.is_file():
             problems.append(f"缺少 {name}")

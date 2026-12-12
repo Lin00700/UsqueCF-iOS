@@ -40,6 +40,17 @@ struct NodesView: View {
                     }
                     .disabled(state.isTestingNodes || state.nodes.isEmpty)
                     Spacer()
+                    Button {
+                        Task {
+                            if await state.testNodesAndSelectFastest() != nil {
+                                await vpn.restartIfActive(state: state)
+                            }
+                        }
+                    } label: {
+                        Label("测速并选最快", systemImage: "wand.and.stars")
+                            .font(.caption)
+                    }
+                    .disabled(state.isTestingNodes || state.nodes.isEmpty)
                 }
                 if vpn.isConnected {
                     Text("已连接：测速会走 sing-box 的真实代理延迟；未连接时显示 TCP 建连延迟。")

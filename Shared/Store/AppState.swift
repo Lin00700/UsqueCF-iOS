@@ -261,13 +261,26 @@ final class AppState: ObservableObject {
         }
         draft = scene
         activeSceneID = nil
+        syncSceneEndpoint(scene)
         banner = "已切换到「\(preset.title)」"
     }
 
     func apply(scene: Scene) {
         draft = scene
         activeSceneID = scene.id
+        syncSceneEndpoint(scene)
         banner = "已应用场景「\(scene.name)」"
+    }
+
+    /// 场景里绑定了订阅端点时，应用场景同时把该订阅的当前端点切回去。
+    private func syncSceneEndpoint(_ scene: Scene) {
+        guard let subscriptionID = scene.subscriptionID,
+              let endpointID = scene.endpointID,
+              let index = subscriptions.firstIndex(where: { $0.id == subscriptionID }) else { return }
+        guard subscriptions[index].endpoints.contains(where: { $0.id == endpointID }) else { return }
+        subscriptions[index].activeEndpointID = endpointID
+        subscriptions[index].activeRemovedUpstream = false
+        activeSubscriptionID = subscriptionID
     }
 
     func saveCurrentAsScene(named name: String) {
@@ -277,6 +290,10 @@ final class AppState: ObservableObject {
         scene.preset = nil
         scene.createdAt = Date()
         scene.updatedAt = Date()
+        if let subscription = subscription(id: scene.subscriptionID) ?? activeSubscription {
+            scene.subscriptionID = subscription.id
+            scene.endpointID = subscription.activeEndpointID
+        }
         scenes.append(scene)
         activeSceneID = scene.id
         banner = "已保存场景「\(scene.name)」"
@@ -357,6 +374,26 @@ final class AppState: ObservableObject {
         defer { isTestingNodes = false }
         let results = await NodeProber.measureTCP(nodes: nodes)
         nodeLatency.merge(results) { _, new in new }
+    }
+
+    /// 测速并切到延迟最低的节点（Hysteria2 / WireGuard 这类 UDP 节点测不到就跳过）。
+    @discardableResult
+    func testNodesAndSelectFastest() async -> ProxyNode? {
+        await testNodes()
+        var best: (node: ProxyNode, milliseconds: Int)?
+        for node in nodes {
+            guard let milliseconds = nodeLatency[node.id]?.milliseconds else { continue }
+            if best == nil || milliseconds < best!.milliseconds {
+                best = (node, milliseconds)
+            }
+        }
+        guard let best else {
+            banner = "测速没有拿到可用延迟（UDP 协议节点需要连接后才能测）"
+            return nil
+        }
+        selectNode(best.node.id)
+        banner = "已选最快节点「\(best.node.name)」（\(best.milliseconds) ms）"
+        return best.node
     }
 
     // MARK: - WARP
