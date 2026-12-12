@@ -308,6 +308,31 @@ checkEqual(registration?.localV4, "172.16.0.2/32", "接口分配的 IPv4")
 checkEqual(registration?.localV6, "2606:4700:110::1/128", "接口分配的 IPv6")
 checkEqual(registration?.reserved.count, 3, "client_id → reserved 三字节")
 
+// 真实接口返回样本（脱敏后的 /reg 响应）
+let fixtureURL = URL(fileURLWithPath: "Tests/fixtures/warp_reg.json")
+if let fixtureData = try? Data(contentsOf: fixtureURL),
+   let live = WarpRegistrationParser.parse(json: fixtureData, privateKey: "PRIVATE") {
+    checkEqual(live.peerPublicKey, "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=", "真实响应：对端公钥")
+    checkEqual(live.localV4, "172.16.0.2/32", "真实响应：IPv4 地址")
+    checkEqual(live.localV6, "2606:4700:110:807d::1/128", "真实响应：IPv6 地址")
+    checkEqual(live.reserved, [18, 52, 86], "真实响应：client_id → reserved")
+    checkEqual(live.endpointHost, "engage.cloudflareclient.com", "真实响应：入口域名")
+    checkEqual(live.endpointPort, 2408, "真实响应：入口端口")
+    checkEqual(live.accountID, "account-id", "真实响应：账号 id")
+    let outboundFromLive = WarpProfile(name: "live", tier: .free,
+                                       privateKey: "PRIVATE",
+                                       peerPublicKey: live.peerPublicKey,
+                                       localV4: live.localV4,
+                                       localV6: live.localV6,
+                                       reserved: live.reserved,
+                                       mtu: 1280,
+                                       endpointHost: live.endpointHost,
+                                       endpointPort: live.endpointPort).outbound(tag: "warp", endpoint: nil)
+    checkEqual(outboundFromLive["server"] as? String, "engage.cloudflareclient.com", "真实响应：生成出站")
+} else {
+    check(false, "读取真实注册响应样本")
+}
+
 // MARK: - 配置生成
 
 section("sing-box 配置生成")

@@ -1,0 +1,82 @@
+{
+ "id": "device-id",
+ "type": "a",
+ "model": "PC",
+ "name": "",
+ "key": "v+hYuMalLpXkxKgGFMdmCSMJLhaGAhNyVXJEvpki2Go=",
+ "account": {
+  "id": "account-id",
+  "account_type": "free",
+  "created": "2026-12-12T17:23:52.092699557Z",
+  "updated": "2026-12-12T17:23:52.092699557Z",
+  "premium_data": 0,
+  "quota": 0,
+  "usage": 0,
+  "warp_plus": true,
+  "referral_count": 0,
+  "referral_renewal_countdown": 0,
+  "role": "child",
+  "license": "SANITIZED_LICENSE",
+  "ttl": "2027-03-12T17:23:52.092697907Z"
+ },
+ "config": {
+  "client_id": "EjRWeA==",
+  "peers": [
+   {
+    "public_key": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+    "endpoint": {
+     "v4": "162.159.192.2:0",
+     "v6": "[2606:4700:d0::a29f:c002]:0",
+     "host": "engage.cloudflareclient.com:2408",
+     "ports": [
+      2408,
+      500,
+      1701,
+      4500
+     ]
+    }
+   }
+  ],
+  "interface": {
+   "addresses": {
+    "v4": "172.16.0.2",
+    "v6": "2606:4700:110:807d::1"
+   }
+  },
+  "services": {
+   "http_proxy": "172.16.0.1:2480"
+  },
+  "client_secret": "SANITIZED_SECRET"
+ },
+ "token": "SANITIZED_TOKEN",
+ "warp_enabled": false,
+ "waitlist_enabled": false,
+ "created": "2026-12-12T17:23:51.732018018Z",
+ "updated": "2026-12-12T17:23:51.732018018Z",
+ "tos": "2026-12-12T17:23:51Z",
+ "place": 0,
+ "locale": "zh-CN",
+ "enabled": true,
+ "install_id": "",
+ "fcm_token": "",
+ "policy": {
+  "always_include": [
+   {
+    "ip": "162.159.197.4"
+   },
+   {
+    "ip": "2606:4700:102::4"
+   }
+  ],
+  "always_exclude": [
+   {
+    "ip": "162.159.197.3"
+   },
+   {
+    "ip": "2606:4700:102::3"
+   }
+  ],
+  "tunnel_protocol": "masque",
+  "post_quantum": "enabled_with_downgrades"
+ }
+}

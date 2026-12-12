@@ -148,8 +148,10 @@ enum WarpRegistrar {
         guard let registration = WarpRegistrationParser.parse(json: data, privateKey: privateB64) else {
             throw WarpRegistrarError.invalidResponse
         }
+        // 公共注册接口不绑定 WARP+ license，等级一律按 Free 处理；
+        // 用户导入 WARP+ / Zero Trust 的 .conf 时自行选等级。
         return WarpProfile(name: name,
-                           tier: registration.warpPlus ? .plus : .free,
+                           tier: .free,
                            privateKey: registration.privateKey,
                            peerPublicKey: registration.peerPublicKey,
                            localV4: registration.localV4,
