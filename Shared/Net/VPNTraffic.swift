@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Combine)
 import Combine
+#endif
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -121,17 +123,9 @@ final class VPNTraffic: ObservableObject {
         return 0
     }
 
-    nonisolated static func formatBytes(_ n: Int64) -> String {
-        let value = Double(abs(n))
-        if value < 1024 { return String(n) + " B" }
-        if value < 1024 * 1024 { return String(format: "%.1f KB", value / 1024) }
-        if value < 1024 * 1024 * 1024 { return String(format: "%.2f MB", value / (1024 * 1024)) }
-        return String(format: "%.2f GB", value / (1024 * 1024 * 1024))
-    }
+    nonisolated static func formatBytes(_ n: Int64) -> String { ByteFormat.bytes(n) }
 
-    nonisolated static func formatRate(_ n: Int64) -> String {
-        formatBytes(n) + "/s"
-    }
+    nonisolated static func formatRate(_ n: Int64) -> String { ByteFormat.rate(n) }
 }
 
 /// 实时分流命中：每 2 秒读一次 clash 的当前连接。

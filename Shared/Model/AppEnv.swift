@@ -38,3 +38,16 @@ enum AppEnv {
 
     static var logFileURL: URL { supportDirectory.appendingPathComponent(logFileName) }
 }
+
+/// 字节 / 速率格式化：纯函数，放这里让 UI、流量与连接列表共用。
+enum ByteFormat {
+    static func bytes(_ n: Int64) -> String {
+        let value = Double(abs(n))
+        if value < 1024 { return String(n) + " B" }
+        if value < 1024 * 1024 { return String(format: "%.1f KB", value / 1024) }
+        if value < 1024 * 1024 * 1024 { return String(format: "%.2f MB", value / (1024 * 1024)) }
+        return String(format: "%.2f GB", value / (1024 * 1024 * 1024))
+    }
+
+    static func rate(_ n: Int64) -> String { bytes(n) + "/s" }
+}

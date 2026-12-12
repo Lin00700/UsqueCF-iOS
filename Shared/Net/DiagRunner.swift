@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Combine)
 import Combine
+#endif
 
 /// 60 秒网络诊断：按档位周期做 TCP 建连采样，实时算平均延迟与丢包。
 @MainActor

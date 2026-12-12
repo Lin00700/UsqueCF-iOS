@@ -26,7 +26,7 @@ struct LiveConnection: Identifiable, Hashable {
     }
 
     var trafficText: String {
-        "↑ " + VPNTraffic.formatBytes(upload) + "  ↓ " + VPNTraffic.formatBytes(download)
+        "↑ " + ByteFormat.bytes(upload) + "  ↓ " + ByteFormat.bytes(download)
     }
 
     var ruleText: String {

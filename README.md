@@ -88,6 +88,21 @@ python3 Tools/check_versions.py
 - 三个 target 的版本号必须非空且一致（本仓库固定 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`，并在 CI 里校验）。
 - 控制中心开关需要 iOS 18+；低版本系统只是少一个开关，不影响隧道。
 
+## 验证记录
+
+开发机上实际验证过的部分（都可以复跑）：
+
+| 项目 | 结果 |
+| --- | --- |
+| 核心逻辑单测 `./Tests/run-tests.sh` | 203 项断言全过（解析 / 配置 / 订阅 / 规则 / DNS / 诊断 / 脱敏 / BLAKE2s / 握手报文 / 优选 IP） |
+| WireGuard 握手报文 | 与 Python 参考实现逐字节一致（148 字节 initiation，Noise_IKpsk2 + X25519 + ChaCha20-Poly1305 + BLAKE2s） |
+| 真实 WARP 端点握手 | 用注册到的账号向 `engage.cloudflareclient.com:2408` 发真实握手包，收到 92 字节 type=2 回包、receiver index 匹配，RTT ≈ 82 ms（证明握手构造与服务端兼容） |
+| Cloudflare 注册接口 | `POST https://api.cloudflareclient.com/v0a2158/reg` 返回 200，字段与 `WarpRegistrationParser` 一致（样本见 `Tests/fixtures/warp_reg.json`，已脱敏） |
+| 配置生成 | 6 份典型配置在本地生成成功，CI 里再由真正的 `sing-box check` 校验 |
+| Swift 语法 | 全部源文件 `swiftc -parse` 通过 |
+
+尚未验证：SwiftUI 界面与 NetworkExtension/Libbox 的真实编译（需要 macOS runner），以及真机上的协议组合。
+
 ## 隐私
 
 - 节点、WARP 私钥、订阅、规则与日志只保存在设备本地（App Group）。
