@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import NetworkExtension
 
 /// VPN 生命周期管理。隧道扩展只在 PlugIns 里按 `NSExtensionPointIdentifier`

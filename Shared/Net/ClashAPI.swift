@@ -40,12 +40,18 @@ struct LiveConnectionSnapshot {
     var downloadTotal: Int64 = 0
     var rawCount: Int = 0
 
-    var byChain: [(chain: String, count: Int)] {
+    var byChain: [ChainCount] {
         var counts: [String: Int] = [:]
         for connection in connections {
             counts[connection.chainText, default: 0] += 1
         }
-        return counts.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+        return counts.sorted { $0.value > $1.value }.map { ChainCount(chain: $0.key, count: $0.value) }
+    }
+
+    struct ChainCount: Identifiable, Hashable {
+        var chain: String
+        var count: Int
+        var id: String { chain }
     }
 }
 

@@ -155,7 +155,7 @@ struct DiagnosticsView: View {
                          detail: "这里会显示每条连接走了哪个出站、命中了哪条规则",
                          symbol: "point.3.filled.connected.trianglepath.dotted")
             } else {
-                ForEach(monitor.snapshot.byChain, id: \.chain) { item in
+                ForEach(monitor.snapshot.byChain) { item in
                     HStack {
                         Text(item.chain).font(.caption2.monospaced()).foregroundColor(InkTheme.inkSoft).lineLimit(1)
                         Spacer()

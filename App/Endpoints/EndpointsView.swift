@@ -40,7 +40,8 @@ struct EndpointsView: View {
                     .buttonStyle(.plain)
                 }
                 .onDelete { offsets in
-                    for index in offsets { state.deleteWarpProfile(state.warpProfiles[index].id) }
+                    let ids = offsets.map { state.warpProfiles[$0].id }
+                    for id in ids { state.deleteWarpProfile(id) }
                 }
             } header: {
                 InkSectionHeader(title: "WARP 账号", subtitle: "端点订阅按 Free / WARP+ / Zero Trust 等级一对一绑定")
@@ -99,7 +100,8 @@ struct EndpointsView: View {
                     }
                 }
                 .onDelete { offsets in
-                    for index in offsets { state.deleteSubscription(state.subscriptions[index].id) }
+                    let ids = offsets.map { state.subscriptions[$0].id }
+                    for id in ids { state.deleteSubscription(id) }
                 }
             } header: {
                 InkSectionHeader(title: "端点订阅", subtitle: "最多 32 组、每组 512 个端点；https 明文列表")
