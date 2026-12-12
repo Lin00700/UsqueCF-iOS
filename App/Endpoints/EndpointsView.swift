@@ -359,7 +359,7 @@ struct SubscriptionDetailView: View {
                         endpointRow(endpoint, subscription: subscription)
                     }
                 } header: {
-                    InkSectionHeader(title: "端点列表", subtitle: "点一行切换；星标置顶")
+                    InkSectionHeader(title: "端点列表", subtitle: "点一行切换；星标置顶。WG 端口能直接出网，MASQUE 端口只能测延迟")
                 }
 
                 Section {
@@ -407,9 +407,13 @@ struct SubscriptionDetailView: View {
                 }
                 .buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(endpoint.display)
-                        .font(.subheadline.monospaced())
-                        .foregroundColor(InkTheme.ink)
+                    HStack(spacing: 6) {
+                        Text(endpoint.display)
+                            .font(.subheadline.monospaced())
+                            .foregroundColor(InkTheme.ink)
+                        InkPill(text: endpoint.transportLabel,
+                                tint: endpoint.isWireGuardCapable ? InkTheme.pine : InkTheme.gold)
+                    }
                     if !endpoint.note.isEmpty {
                         Text(endpoint.note).font(.caption2).foregroundColor(InkTheme.inkSoft)
                     }

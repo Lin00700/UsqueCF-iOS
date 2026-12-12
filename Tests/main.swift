@@ -262,6 +262,13 @@ let edgeResults = [EdgeProbeResult(ip: "104.16.1.7", milliseconds: 30, error: ni
 check(edgeResults[1].label == "超时", "失败结果文案")
 check(edgeResults[0].isReachable && !edgeResults[1].isReachable, "可达性判断")
 
+section("端点端口能力")
+check(WarpEndpoint(host: "162.159.192.1", port: 2408).isWireGuardCapable, "2408 支持 WireGuard")
+check(WarpEndpoint(host: "162.159.192.1", port: 500).isWireGuardCapable, "500 支持 WireGuard")
+check(!WarpEndpoint(host: "162.159.192.1", port: 443).isWireGuardCapable, "443 是 MASQUE 端口")
+checkEqual(WarpEndpoint(host: "162.159.192.1", port: 443).transportLabel, "MASQUE", "MASQUE 标签")
+checkEqual(WarpEndpoint(host: "162.159.192.1", port: 2408).transportLabel, "WG", "WG 标签")
+
 // MARK: - 分流规则与广告清单
 
 section("分流规则")

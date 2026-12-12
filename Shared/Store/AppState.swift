@@ -534,7 +534,9 @@ final class AppState: ObservableObject {
         guard let index = subscriptions.firstIndex(where: { $0.id == subscriptionID }) else { return nil }
         let subscription = subscriptions[index]
         var best: (WarpEndpoint, Int)?
-        for endpoint in subscription.endpoints {
+        // 优先挑 WireGuard 端口；MASQUE 端口只能测延迟，选中后 WARP 不会通。
+        let candidates = subscription.endpoints.filter(\.isWireGuardCapable)
+        for endpoint in candidates.isEmpty ? subscription.endpoints : candidates {
             guard let result = probeResults[endpoint.id], let ms = result.milliseconds else { continue }
             if best == nil || ms < best!.1 { best = (endpoint, ms) }
         }

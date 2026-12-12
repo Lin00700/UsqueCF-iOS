@@ -18,6 +18,17 @@ struct WarpEndpoint: Codable, Identifiable, Hashable {
     }
 
     var isIPv6: Bool { host.contains(":") }
+
+    /// Cloudflare 的边缘端口分两类：2408/500/4500/1701 这类能直接跑 WireGuard，
+    /// 443/8443/4443 等是 MASQUE / TLS 端口。
+    static let masquePorts: Set<Int> = [443, 8443, 4443, 2053, 2083, 2087, 2096, 80, 8080]
+
+    var isMASQUEPort: Bool { Self.masquePorts.contains(port) }
+
+    /// 只有 WireGuard 端口能让 sing-box 内核直接出网；MASQUE 端口在本工程里只能测延迟。
+    var isWireGuardCapable: Bool { !isMASQUEPort }
+
+    var transportLabel: String { isMASQUEPort ? "MASQUE" : "WG" }
 }
 
 enum SubscriptionRefresh: String, Codable, CaseIterable, Identifiable {
