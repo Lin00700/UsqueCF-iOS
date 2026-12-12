@@ -407,7 +407,7 @@ enum SingBoxConfig {
             "stack": "system"
         ]
         if !tunExcludes.isEmpty {
-            tun["inet4_route_exclude_address"] = tunExcludes
+            tun["route_exclude_address"] = tunExcludes
         }
 
         let route: [String: Any] = [

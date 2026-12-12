@@ -418,7 +418,7 @@ let dnsRules = dns["rules"] as? [[String: Any]] ?? []
 check(dnsRules.contains { ($0["server"] as? String) == "dns-proxy" && (($0["domain_suffix"] as? [String])?.contains("netflix.com") ?? false) }, "代理域名走代理 DNS")
 let tun = (config["inbounds"] as? [[String: Any]])?.first ?? [:]
 checkEqual(tun["type"] as? String, "tun", "TUN 入口")
-check(((tun["inet4_route_exclude_address"] as? [String])?.contains("203.0.113.9/32")) == true, "TUN 排除节点地址")
+check(((tun["route_exclude_address"] as? [String])?.contains("203.0.113.9/32")) == true, "TUN 排除节点地址（1.11 新字段）")
 check(configText.contains("\"external_controller\":\"127.0.0.1:9090\""), "clash 控制端口")
 
 // 仅广告拦截场景

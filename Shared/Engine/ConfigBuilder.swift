@@ -354,8 +354,10 @@ enum ConfigBuilder {
             "strict_route": false,
             "stack": "system"
         ]
+        // sing-box 1.10 起旧字段 inet4_route_exclude_address 已废弃（1.11 直接 FATAL），
+        // 新字段是 route_exclude_address。
         let excludes = dedupe(tunExcludes)
-        if !excludes.isEmpty { tun["inet4_route_exclude_address"] = excludes }
+        if !excludes.isEmpty { tun["route_exclude_address"] = excludes }
 
         let route: [String: Any] = [
             "rules": routeRules,

@@ -98,7 +98,7 @@ python3 Tools/check_versions.py
 | WireGuard 握手报文 | 与 Python 参考实现逐字节一致（148 字节 initiation，Noise_IKpsk2 + X25519 + ChaCha20-Poly1305 + BLAKE2s） |
 | 真实 WARP 端点握手 | 用注册到的账号向 `engage.cloudflareclient.com:2408` 发真实握手包，收到 92 字节 type=2 回包、receiver index 匹配，RTT ≈ 82 ms（证明握手构造与服务端兼容） |
 | Cloudflare 注册接口 | `POST https://api.cloudflareclient.com/v0a2158/reg` 返回 200，字段与 `WarpRegistrationParser` 一致（样本见 `Tests/fixtures/warp_reg.json`，已脱敏） |
-| 配置生成 | 6 份典型配置在本地生成成功，CI 里再由真正的 `sing-box check` 校验 |
+| 配置生成 | 6 份典型配置全部通过真实 sing-box 1.11.15 的 `check`（仅 legacy wireguard outbound 警告，1.13 才会移除）；TUN 用 1.11 新字段 `route_exclude_address` |
 | Swift 语法 | 全部源文件 `swiftc -parse` 通过 |
 
 尚未验证：SwiftUI 界面与 NetworkExtension/Libbox 的真实编译（需要 macOS runner），以及真机上的协议组合。
@@ -115,3 +115,4 @@ python3 Tools/check_versions.py
 - Cloudflare 公共注册接口由官方维护，可能随时调整；失效时用 wgcf 生成的 `.conf` 导入。
 - MASQUE（HTTP/3）端点只能用 TCP 建连评估延迟，Flutter / Rust 版的 MASQUE 传输不在本工程范围内，实际出网走 sing-box 的 WireGuard 出站。
 - 未在真机长期跑过全部协议组合，遇到具体节点拨号失败可看「诊断 → 日志」里的 sing-box 报错。
+- 内核锁在 sing-box 1.11.x：WireGuard 用的是 legacy 出站（1.13 移除，只有旧写法支持 `detour` 链式），升级 1.13 前要保持这个组合。
