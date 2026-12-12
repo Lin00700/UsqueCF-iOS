@@ -131,9 +131,14 @@ enum WireGuardHandshake {
     }
 
     /// 从回包中取 receiver index，用来确认这是对我们这次握手的响应。
+    ///
+    /// 回包（type 2）布局：type(1) + reserved(3) + sender(4) + **receiver(4)** + ephemeral(32)
+    /// + empty(16) + mac1(16) + mac2(16) = 92 字节，receiver 在偏移 8。
+    /// （initiation 里 sender 在偏移 4，两者位置不同，弄错会把所有真实回包误判成超时。）
     static func receiverIndex(inResponse data: [UInt8]) -> UInt32? {
         guard data.count >= responseSize, data[0] == responseType else { return nil }
-        return UInt32(data[4]) | (UInt32(data[5]) << 8) | (UInt32(data[6]) << 16) | (UInt32(data[7]) << 24)
+        guard data.count >= 12 else { return nil }
+        return UInt32(data[8]) | (UInt32(data[9]) << 8) | (UInt32(data[10]) << 16) | (UInt32(data[11]) << 24)
     }
 
     /// base64 私钥 / 公钥 → 32 字节

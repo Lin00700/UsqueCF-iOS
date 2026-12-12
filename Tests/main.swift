@@ -124,8 +124,11 @@ checkEqual(WireGuardHandshake.mac1Key(peerPublicKey: peerPublic).hexLowercased,
            "2037365d463b2769a2e5488c631ee20e2385e138d572d7fadae0ae120f62a2d0",
            "mac1 key = HASH(label || peer public)")
 checkEqual(WireGuardHandshake.tai64n(Date(timeIntervalSince1970: 0)).count, 12, "TAI64N 长度")
-checkEqual(WireGuardHandshake.receiverIndex(inResponse: [2, 0, 0, 0, 0x0D, 0x0C, 0x0B, 0x0A] + [UInt8](repeating: 0, count: 84)),
-           0x0A0B0C0D, "回包 receiver index")
+// 真实 WARP 回包布局：sender 在偏移 4，receiver（=我们的 sender index）在偏移 8
+checkEqual(WireGuardHandshake.receiverIndex(inResponse: [2, 0, 0, 0, 0x36, 0x67, 0x4D, 0x53, 0x0D, 0x0C, 0x0B, 0x0A] + [UInt8](repeating: 0, count: 80)),
+           0x0A0B0C0D, "回包 receiver index（偏移 8）")
+check(WireGuardHandshake.receiverIndex(inResponse: [2, 0, 0, 0, 0x0D, 0x0C, 0x0B, 0x0A] + [UInt8](repeating: 0, count: 84)) == 0,
+      "偏移 4 是 sender，不能当 receiver")
 check(WireGuardHandshake.receiverIndex(inResponse: [15, 0, 0, 0] + [UInt8](repeating: 0, count: 88)) == nil,
       "拒绝非 handshake response 类型")
 checkEqual(WireGuardHandshake.keyBytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")?.count, 32, "base64 密钥解析")
