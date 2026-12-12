@@ -31,12 +31,25 @@ def main():
     expected = (marketing.group(1) if marketing else "", current.group(1) if current else "")
     print(f"project.yml 版本：{expected[0]} ({expected[1]})")
 
+    # XcodeGen 生成的 Info.plist 里版本号可能是 $(MARKETING_VERSION) 这类变量，
+    # 会在构建时被 Xcode 替换成上面的值，所以检查时先做变量展开。
+    tokens = {
+        "$(MARKETING_VERSION)": expected[0],
+        "$(CURRENT_PROJECT_VERSION)": expected[1],
+    }
+
     for name in ["UsqueCF-Info.plist", "UsqueCFTunnel-Info.plist", "UsqueCFControl-Info.plist"]:
         info = load_plist(ROOT / name)
-        short = info.get("CFBundleShortVersionString")
-        build = info.get("CFBundleVersion")
+        if not info:
+            # 这三个文件由 `xcodegen generate` 生成，未生成时只跳过（构建产物另行校验）。
+            print(f"{name}: 尚未生成，跳过")
+            continue
+        short = tokens.get(info.get("CFBundleShortVersionString"), info.get("CFBundleShortVersionString"))
+        build = tokens.get(info.get("CFBundleVersion"), info.get("CFBundleVersion"))
         print(f"{name}: {short} ({build})")
-        if short and build and (short, build) != expected:
+        if not short or not build:
+            problems.append(f"{name} 版本号为空")
+        elif (short, build) != expected:
             problems.append(f"{name} 版本与 project.yml 不一致")
 
     for name in ["UsqueCF.entitlements", "UsqueCFTunnel.entitlements", "UsqueCFControl.entitlements"]:

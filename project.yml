@@ -27,6 +27,8 @@ targets:
     info:
       path: UsqueCF-Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSCameraUsageDescription: "扫描二维码导入节点时使用相机，只识别二维码，不会保存照片。"
         NSLocalNetworkUsageDescription: "网络诊断会测试你输入或订阅里的地址与端口，仅用于测量连通性。"
         NSAppTransportSecurity:
@@ -66,8 +68,8 @@ targets:
       path: UsqueCFTunnel-Info.plist
       properties:
         CFBundleDisplayName: 云渡隧道
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: "隧道内诊断会测试地址与端口，仅用于测量连通性。"
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -99,8 +101,8 @@ targets:
       path: UsqueCFControl-Info.plist
       properties:
         CFBundleDisplayName: 云渡开关
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
