@@ -117,7 +117,7 @@ struct DiagnosticsView: View {
     }
 
     private var chart: some View {
-        let points = DiagMath.chartPoints(diag.samples).map(\.y)
+        let points = DiagMath.chartPoints(diag.samples).map { $0.y }
         return ZStack {
             RoundedRectangle(cornerRadius: 10).fill(InkTheme.paperDeep.opacity(0.35))
             GeometryReader { geo in
