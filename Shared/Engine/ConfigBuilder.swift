@@ -107,11 +107,7 @@ enum ConfigBuilder {
         }
     }
 
-    /// 生成 sing-box 配置。
-    /// - Parameter includeClashAPI: 是否带上 `experimental.clash_api`。
-    ///   运行时（Libbox）必须带上它才有实时流量 / 分流观察；
-    ///   CI 里用未开 `with_clash_api` 标签的 sing-box CLI 校验配置结构时传 false。
-    static func build(_ plan: TunnelPlan, includeClashAPI: Bool = true) -> String {
+    static func build(_ plan: TunnelPlan) -> String {
         let usable = plan.nodes.filter(SingBoxConfig.isSupported)
         var byID: [UUID: ProxyNode] = [:]
         for n in usable { byID[n.id] = n }
@@ -372,11 +368,10 @@ enum ConfigBuilder {
         let clash: [String: Any] = ["external_controller": "127.0.0.1:\(SingBoxConfig.controlPort)",
                                     "default_mode": "rule"]
         let experimental: [String: Any] = ["clash_api": clash]
-        var config: [String: Any] = [
+        let config: [String: Any] = [
             "log": log, "dns": dns, "inbounds": [tun], "outbounds": outbounds,
-            "route": route
+            "route": route, "experimental": experimental
         ]
-        if includeClashAPI { config["experimental"] = experimental }
         let data = (try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }

@@ -22,24 +22,13 @@ let endpoint = WarpEndpoint(host: "162.159.193.10", port: 2408, note: "Edge 01")
 
 let outDirectory = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 try? FileManager.default.createDirectory(at: outDirectory, withIntermediateDirectories: true)
-// 运行时完整配置（含 clash_api）单独放在 full/ 里留档；给 CLI 校验的是去掉 clash_api 的副本，
-// 因为 CI 里的 sing-box CLI 未开 with_clash_api 标签，遇到 clash_api 会 FATAL。
-let fullDirectory = outDirectory.appendingPathComponent("full")
-try? FileManager.default.createDirectory(at: fullDirectory, withIntermediateDirectories: true)
 
 func write(_ name: String, _ plan: TunnelPlan) {
-    let full = ConfigBuilder.build(plan)
-    guard full.contains("\"clash_api\""), full.contains("127.0.0.1:") else {
-        print("FAILED \(name): 运行时配置缺少 clash_api（实时流量与分流观察依赖它）")
-        exit(1)
-    }
-    // 校验副本：除了 experimental.clash_api，其余（出站/链式/规则/DNS/TUN）与运行时完全一致。
-    let text = ConfigBuilder.build(plan, includeClashAPI: false)
+    let text = ConfigBuilder.build(plan)
     let url = outDirectory.appendingPathComponent(name)
     do {
         try text.write(to: url, atomically: true, encoding: .utf8)
-        try full.write(to: fullDirectory.appendingPathComponent(name), atomically: true, encoding: .utf8)
-        print("wrote \(url.path) (\(text.count) bytes, full \(full.count) bytes)")
+        print("wrote \(url.path) (\(text.count) bytes)")
     } catch {
         print("FAILED \(name): \(error)")
         exit(1)
