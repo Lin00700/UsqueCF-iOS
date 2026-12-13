@@ -107,7 +107,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 if (try? fm.removeItem(at: url)) != nil { removed += 1 }
             }
         }
-        if let tmpItems = try? fm.contentsOfDirectory(at: base.appendingPathComponent("tmp")) {
+        if let tmpItems = try? fm.contentsOfDirectory(at: base.appendingPathComponent("tmp"),
+                                                      includingPropertiesForKeys: nil) {
             for url in tmpItems {
                 if (try? fm.removeItem(at: url)) != nil { removed += 1 }
             }
