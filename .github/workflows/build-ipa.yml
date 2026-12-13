@@ -82,7 +82,7 @@ jobs:
           cd "$RUNNER_TEMP/sing-box"
           for config in "$RUNNER_TEMP"/configs/*.json; do
             echo "== sing-box check $(basename "$config")"
-            go run ./cmd/sing-box check -c "$config"
+            go run -tags "with_clash_api,with_wireguard,with_quic,with_utls,with_ech,with_gvisor,with_dhcp" ./cmd/sing-box check -c "$config"
           done
 
       - name: 归档（无签名）
@@ -106,7 +106,7 @@ jobs:
             codesign -f -s - --entitlements UsqueCFTunnel.entitlements "$APP/PlugIns/UsqueCFTunnel.appex"
           fi
           if [ -d "$APP/PlugIns/UsqueCFControl.appex" ]; then
-            codesign -f -s - "$APP/PlugIns/UsqueCFControl.appex"
+            codesign -f -s - --entitlements UsqueCFControl.entitlements "$APP/PlugIns/UsqueCFControl.appex"
           fi
           codesign -f -s - --entitlements UsqueCF.entitlements "$APP"
           echo "== 隧道扩展权限"
