@@ -26,9 +26,8 @@ struct CryptoKitWireGuard: WireGuardCrypto {
 
     func seal(key: [UInt8], nonce: [UInt8], plaintext: [UInt8], aad: [UInt8]) -> [UInt8]? {
         guard key.count == 32, nonce.count == 12,
-              let symmetric = try? ChaChaPoly.Key(data: Data(key)),
               let nonceValue = try? ChaChaPoly.Nonce(data: Data(nonce)),
-              let sealed = try? ChaChaPoly.seal(Data(plaintext), using: symmetric,
+              let sealed = try? ChaChaPoly.seal(Data(plaintext), using: SymmetricKey(data: Data(key)),
                                                 nonce: nonceValue, authenticating: Data(aad)) else {
             return nil
         }
