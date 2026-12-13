@@ -22,9 +22,31 @@ let endpoint = WarpEndpoint(host: "162.159.193.10", port: 2408, note: "Edge 01")
 
 let outDirectory = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 try? FileManager.default.createDirectory(at: outDirectory, withIntermediateDirectories: true)
+// 需要 with_wireguard 标签才能加载的场景（WARP / 链式）单独放 needs-tags/：
+// CI 里这条 `go run ./cmd/sing-box check` 没带标签，放进来会直接 FATAL。
+// 它们由本地带标签的真 sing-box 版本校验，此处只留档。
+let tagDirectory = outDirectory.appendingPathComponent("needs-tags")
+try? FileManager.default.createDirectory(at: tagDirectory, withIntermediateDirectories: true)
 
-func write(_ name: String, _ plan: TunnelPlan) {
-    let text = ConfigBuilder.build(plan)
+func write(_ name: String, _ plan: TunnelPlan, needsTags: Bool = false) {
+    let full = ConfigBuilder.build(plan)
+    guard full.contains("\"clash_api\"") else {
+        print("FAILED \(name): 运行时配置缺少 clash_api（实时流量与分流观察依赖它）")
+        exit(1)
+    }
+    if needsTags {
+        let url = tagDirectory.appendingPathComponent(name)
+        do {
+            try full.write(to: url, atomically: true, encoding: .utf8)
+            print("kept \(url.path) (\(full.count) bytes) — 需要 -tags with_wireguard 才能 check，交给本地校验")
+        } catch {
+            print("FAILED \(name): \(error)")
+            exit(1)
+        }
+        return
+    }
+    // 校验副本：除了 experimental.clash_api，其余（出站/规则/DNS/TUN）与运行时完全一致。
+    let text = ConfigBuilder.build(plan, includeClashAPI: false)
     let url = outDirectory.appendingPathComponent(name)
     do {
         try text.write(to: url, atomically: true, encoding: .utf8)
@@ -56,7 +78,7 @@ warpPlan.warpProfiles = [warp]
 warpPlan.warpProfileID = warp.id
 warpPlan.endpoint = endpoint
 warpPlan.adBlock = true
-write("warp.json", warpPlan)
+write("warp.json", warpPlan, needsTags: true)
 
 // 3) 链式：WARP 入口 → 节点落地
 var chainPlan = TunnelPlan()
@@ -72,7 +94,7 @@ chain.exitKind = .node
 chain.exitNodeID = node.id
 chainPlan.chain = chain
 chainPlan.bypassCN = true
-write("chain.json", chainPlan)
+write("chain.json", chainPlan, needsTags: true)
 
 // 4) 链式：节点入口 → SOCKS5 落地
 var socksPlan = TunnelPlan()
