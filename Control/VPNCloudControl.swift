@@ -17,13 +17,10 @@ struct VPNCloudControl: ControlWidget {
 
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind, provider: VPNCloudValueProvider()) { isOn in
-            ControlWidgetToggle(isOn: isOn, action: ToggleVPNIntent()) {
-                Label("云渡", systemImage: "cloud")
-                    .tint(Color(red: 0.76, green: 0.22, blue: 0.17))
-            } valueLabel: { on in
+            ControlWidgetToggle("云渡", isOn: isOn, action: ToggleVPNIntent()) { on in
                 Label(on ? "已开" : "已关", systemImage: on ? "cloud.fill" : "cloud")
-                    .tint(Color(red: 0.76, green: 0.22, blue: 0.17))
             }
+            .tint(Color(red: 0.76, green: 0.22, blue: 0.17))
         }
         .displayName("云渡")
         .description("开关 UsqueCF 隧道")

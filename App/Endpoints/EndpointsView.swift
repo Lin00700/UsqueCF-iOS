@@ -6,6 +6,7 @@ struct EndpointsView: View {
 
     @State private var showAddSubscription = false
     @State private var editingWarp: WarpProfile?
+    @State private var showWarpEditor = false
     @State private var showConfImport = false
     @State private var confText = ""
     @State private var isRegistering = false
@@ -64,6 +65,11 @@ struct EndpointsView: View {
                     showConfImport = true
                 } label: {
                     Label("粘贴 WireGuard / wgcf 配置", systemImage: "doc.text")
+                }
+                Button {
+                    showWarpEditor = true
+                } label: {
+                    Label("手动填写账号", systemImage: "square.and.pencil")
                 }
             } header: {
                 InkSectionHeader(title: "添加账号",
