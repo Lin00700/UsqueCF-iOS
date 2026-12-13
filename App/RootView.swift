@@ -5,7 +5,7 @@ struct UsqueCFApp: App {
     @StateObject private var state = AppState.shared
     @StateObject private var vpn = VPNManager.shared
 
-    var body: some Scene {
+    var body: some SwiftUI.Scene {
         WindowGroup {
             RootView()
                 .environmentObject(state)
