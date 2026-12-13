@@ -114,18 +114,13 @@ struct SettingsView: View {
                         .font(.caption2.monospaced()).foregroundColor(InkTheme.inkSoft)
                 }
                 HStack {
-                    Text("App Group")
+                    Text("跨进程通道")
                     Spacer()
-                    Text(AppEnv.appGroup).font(.caption2.monospaced()).foregroundColor(InkTheme.inkSoft)
-                }
-                HStack {
-                    Text("共享容器")
-                    Spacer()
-                    Text(AppEnv.containerURL == nil ? "不可用（重签时请勾选 App Group）" : "正常")
+                    Text("XPC（无需 App Group）")
                         .font(.caption2)
-                        .foregroundColor(AppEnv.containerURL == nil ? InkTheme.cinnabar : InkTheme.pine)
+                        .foregroundColor(InkTheme.pine)
                 }
-                Text("自签说明：用全能签重签前先删除设备上的旧版；主 App、PacketTunnel 与控件三个 target 都要勾上 App Group，且版本号需一致。")
+                Text("自签说明：用全能签重签前先删除设备上的旧版；主 App、PacketTunnel 与控件三个 target 的版本号需一致。本版已不再依赖 App Group，重签时不用勾选任何 Group，扩展日志由诊断页经 XPC 拉取。")
                     .font(.caption2).foregroundColor(InkTheme.inkSoft)
             } header: {
                 InkSectionHeader(title: "关于")

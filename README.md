@@ -63,14 +63,14 @@ Tools/           版本一致性检查与 IPA 校验脚本
 | UsqueCFTunnel | `com.lin.usquecf.tunnel` | 包隧道扩展（`packet-tunnel-provider`） |
 | UsqueCFControl | `com.lin.usquecf.control` | 控制中心开关（`com.apple.widgetkit-extension`，iOS 18+） |
 
-App Group：`group.com.lin.usquecf`（App 与隧道共享状态与日志）。
+不依赖 App Group：全能签自签证书一般没有自定义 Group，带上 `application-groups` 会导致 iOS 拒绝拉起隧道扩展。主 App 与扩展各用沙盒目录，跨进程数据只走 `NETunnelProviderSession` 的 XPC 消息；扩展日志留在扩展内存（最多 600 条 / 128 KB）里，由「诊断」页经 XPC 拉取。
 
 ## 构建
 
 仓库不带 `.github/workflows/`（推送账号没有 workflows 权限）。打包流水线单独提供：
 
 1. 在 GitHub 网页新建 `.github/workflows/build-ipa.yml`，粘贴 `UsqueCF-iOS-build-ipa.yml` 的内容并提交。
-2. 流水线（`macos-15-intel`）会：拉取并编译 sing-box 1.11 的 `Libbox.xcframework` → 安装 XcodeGen → 生成工程 → 校验版本号 / Bundle ID / App Group → 用真正的 `sing-box check` 校验 6 份典型配置 → 无签名 archive → 写入 ad-hoc 权限 → 打包并校验 IPA。
+2. 流水线（`macos-15-intel`）会：拉取并编译 sing-box 1.11 的 `Libbox.xcframework` → 安装 XcodeGen → 生成工程 → 校验版本号 / Bundle ID / 权限（无 App Group）→ 用真正的 `sing-box check` 校验 6 份典型配置 → 无签名 archive → 写入 ad-hoc 权限 → 打包并校验 IPA。
 3. 在 Actions 的 artifact 里下载 `UsqueCF-unsigned-ipa`（含 `checksum.txt`）。
 
 本地跑核心逻辑测试（Linux Swift 6.0.3）：
@@ -84,7 +84,7 @@ python3 Tools/check_versions.py
 ## 自签安装注意
 
 - 重签前先在设备上**删除旧版**（Bundle ID 与旧包相同的尤其要注意）。
-- 主 App 与 `UsqueCFTunnel` 两个 target 都要勾上 App Group `group.com.lin.usquecf`，并保留 NetworkExtension 权限（`packet-tunnel-provider`）。
+- 三个 target 都**不要**勾 App Group（本版已从工程里移除 `application-groups`）；只要保留 NetworkExtension 权限 `packet-tunnel-provider` 即可。
 - 三个 target 的版本号必须非空且一致（本仓库固定 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`，并在 CI 里校验）。
 - 控制中心开关需要 iOS 18+；低版本系统只是少一个开关，不影响隧道。
 
@@ -105,7 +105,7 @@ python3 Tools/check_versions.py
 
 ## 隐私
 
-- 节点、WARP 私钥、订阅、规则与日志只保存在设备本地（App Group）。
+- 节点、WARP 私钥、订阅、规则与日志只保存在设备本地；扩展日志只在扩展进程内存里，导出时才经 XPC 取回。
 - 只有在你主动点击「一键注册免费账号」时才会请求 Cloudflare 注册接口；只有在你主动测速时才向端点发握手包。
 - 导出前统一脱敏，不上传任何配置。
 

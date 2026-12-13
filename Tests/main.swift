@@ -561,6 +561,20 @@ chain.entryKind = .node
 chain.entryNodeID = node.id
 check(!chain.isRunnable(resolveNode: { id in id == node.id ? node : nil }, resolveWarp: { _ in nil }), "同一节点不能自链")
 
+// MARK: - 诊断报告拼装（无 App Group，扩展日志经 XPC）
+
+section("诊断报告拼装")
+let merged = DiagReport.merge(appLog: "[t][vpn] 请求连接\n", extensionLog: "[t][ext] sing-box 已启动")
+check(merged.hasPrefix(DiagReport.appHeader), "主 App 日志在前")
+check(merged.contains("[t][vpn] 请求连接"), "保留主 App 日志内容")
+check(merged.contains(DiagReport.extHeader), "包含扩展日志标题")
+check(merged.contains("[t][ext] sing-box 已启动"), "保留扩展日志内容")
+check(merged.range(of: DiagReport.appHeader)!.lowerBound < merged.range(of: DiagReport.extHeader)!.lowerBound, "先后顺序：主 App → 扩展")
+check(DiagReport.merge(appLog: "  ", extensionLog: nil).contains("（空）"), "主 App 日志为空时给占位")
+check(DiagReport.merge(appLog: "x", extensionLog: nil).contains(DiagReport.extMissing), "XPC 取不到时提示扩展未运行")
+check(DiagReport.merge(appLog: "x", extensionLog: "").contains(DiagReport.extEmpty), "扩展回执为空时单独提示")
+check(!DiagReport.merge(appLog: "x", extensionLog: nil).contains(DiagReport.extEmpty), "取不到与回执为空不混淆")
+
 // MARK: - 汇总
 
 print("\n----------------------------------------")

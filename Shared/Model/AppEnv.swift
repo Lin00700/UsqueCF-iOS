@@ -1,8 +1,9 @@
 import Foundation
 
-/// 全局常量：Bundle ID 与 App Group 是重签后仍然可用的唯一共享通道。
+/// 全局常量。全能签自签重签用的证书一般拿不到自定义 App Group，
+/// 所以本工程不再依赖 App Group：主 App 与隧道扩展各用自己沙盒里的目录，
+/// 跨进程数据只走 `NETunnelProviderSession` 的 XPC 消息（见 VPNManager / PacketTunnelProvider）。
 enum AppEnv {
-    static let appGroup = "group.com.lin.usquecf"
     static let appBundleID = "com.lin.usquecf"
     static let tunnelBundleID = "com.lin.usquecf.tunnel"
     static let controlBundleID = "com.lin.usquecf.control"
@@ -10,31 +11,18 @@ enum AppEnv {
     static let logFileName = "usquecf.log"
     static let stateFileName = "usquecf-state.json"
 
-    /// App Group 容器；模拟器或未配置权限时退回沙盒。
-    static var containerURL: URL? {
-        #if os(iOS)
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-        #else
-        return nil
-        #endif
-    }
-
+    /// 本进程沙盒内的 Application Support 目录（无 App Group 也始终可用）。
     static var supportDirectory: URL {
         let fm = FileManager.default
-        if let container = containerURL { return container }
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fm.temporaryDirectory
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
         return base
     }
 
-    /// 共享 UserDefaults：App 与扩展都能读。
-    static var sharedDefaults: UserDefaults {
-        #if os(iOS)
-        if let defaults = UserDefaults(suiteName: appGroup) { return defaults }
-        #endif
-        return .standard
-    }
+    /// 本地偏好。没有 App Group 权限时 `UserDefaults(suiteName:)` 的写入会被系统丢弃，
+    /// 因此这里固定用 `.standard`，设置项在本进程内可靠生效。
+    static var sharedDefaults: UserDefaults { .standard }
 
     static var logFileURL: URL { supportDirectory.appendingPathComponent(logFileName) }
 }

@@ -4,30 +4,89 @@ import Network
 import NetworkExtension
 import Libbox
 
-/// 扩展侧的日志节流：直接落盘到 App Group，不在内存里攒数组。
-/// 每次连接只保留最近 256 KB，单条超过 400 字节截断，避免 sing-box info 日志把扩展内存撑爆。
-enum ExtensionLog {
-    private static let lock = NSLock()
-    private static var lastWrite: Date = .distantPast
-    private static var suppressed = 0
+/// 扩展侧日志：只存在扩展进程的内存里（线程安全环形缓冲，最多 600 条 / 128 KB），
+/// 主 App 通过 XPC（`sendProviderMessage("log")`）实时拉取。
+/// 不再写 App Group 文件：自签证书没有自定义 Group 时写共享容器会失败，
+/// 甚至拖住扩展启动（这正是上一版卡在「连接中…」、没有任何 [ext] 日志的原因）。
+final class ExtensionLog {
+    static let shared = ExtensionLog()
+
+    private let lock = NSLock()
+    private var lines: [String] = []
+    private var bytes = 0
+    private let maxLines = 600
+    private let maxBytes = 128 * 1024
+    private var lastWriteAt = Date.distantPast
+    private var suppressed = 0
+    private let formatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
 
     static func write(_ message: String, force: Bool = false) {
+        shared.add(message, force: force)
+    }
+
+    static func text() -> String { shared.snapshot() }
+
+    static func reset() { shared.clear() }
+
+    private func add(_ message: String, force: Bool) {
         let trimmed = message.count > 400 ? String(message.prefix(400)) + "…" : message
+        let body = Self.normalized(trimmed)
         lock.lock()
         let now = Date()
-        if !force && now.timeIntervalSince(lastWrite) < 0.5 {
+        if !force && now.timeIntervalSince(lastWriteAt) < 0.5 {
             suppressed += 1
             lock.unlock()
             return
         }
         let skipped = suppressed
         suppressed = 0
-        lastWrite = now
-        lock.unlock()
-        if skipped > 0 {
-            AppLog.write("(省略 \(skipped) 条重复日志)", tag: "ext")
+        lastWriteAt = now
+        var pending: [String] = []
+        if skipped > 0 { pending.append("(省略 \(skipped) 条重复日志)") }
+        pending.append(body)
+        for text in pending {
+            let line = "[" + formatter.string(from: now) + "][ext] " + text
+            lines.append(line)
+            bytes += line.utf8.count + 1
         }
-        AppLog.write(trimmed, tag: "ext")
+        while lines.count > maxLines || (bytes > maxBytes && lines.count > 1) {
+            let removed = lines.removeFirst()
+            bytes -= removed.utf8.count + 1
+        }
+        if bytes < 0 { bytes = 0 }
+        lock.unlock()
+        for text in pending { NSLog("UsqueCFTunnel: %@", text) }
+    }
+
+    /// 统一成「[ext] 正文」的形式，避免调用方自己带的 [ext] 前缀重复。
+    private static func normalized(_ message: String) -> String {
+        var text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasPrefix("[ext]") {
+            text = String(text.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        }
+        return text.isEmpty ? "(空日志)" : text
+    }
+
+    private func snapshot() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !lines.isEmpty else {
+            return "（扩展日志为空：扩展可能尚未启动、启动失败，或进程刚被系统回收）"
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        lines.removeAll()
+        bytes = 0
+        suppressed = 0
+        lastWriteAt = .distantPast
     }
 }
 
@@ -36,7 +95,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var platform: TunnelPlatform?
 
     override func startTunnel(options: [String: NSObject]?) async throws {
-        AppLog.clear()
+        ExtensionLog.reset()
         ExtensionLog.write("[ext] startTunnel begin", force: true)
 
         guard let proto = protocolConfiguration as? NETunnelProviderProtocol,
@@ -53,7 +112,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try? fm.createDirectory(at: work, withIntermediateDirectories: true)
         try? fm.createDirectory(at: temp, withIntermediateDirectories: true)
         pruneCaches(base)
-        ExtensionLog.write("[ext] 配置 \(config.count) 字节，日志上限 256 KB", force: true)
+        ExtensionLog.write("[ext] 配置 \(config.count) 字节，日志上限 600 条 / 128 KB", force: true)
 
         let setup = LibboxSetupOptions()
         setup.basePath = base.path
@@ -120,8 +179,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)? = nil) {
         let command = String(data: messageData, encoding: .utf8) ?? ""
+        // 扩展内存日志：没有 App Group 也能把 [ext] 日志交给主 App。
         if command == "log" {
-            completionHandler?(Data(AppLog.read().utf8))
+            completionHandler?(Data(ExtensionLog.text().utf8))
             return
         }
         if command == "ping" {
@@ -129,7 +189,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             completionHandler?(Data(text.utf8))
             return
         }
-        completionHandler?(Data(AppLog.read().utf8))
+        completionHandler?(Data(ExtensionLog.text().utf8))
     }
 
     override func stopTunnel(with reason: NEProviderStopReason) async {

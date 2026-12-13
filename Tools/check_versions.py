@@ -60,11 +60,16 @@ def main():
         data = load_plist(path)
         groups = data.get("com.apple.security.application-groups") or []
         extensions = data.get("com.apple.developer.networking.networkextension") or []
-        print(f"{name}: App Group {groups} / NetworkExtension {extensions}")
-        if "group.com.lin.usquecf" not in groups:
-            problems.append(f"{name} 缺少 App Group group.com.lin.usquecf")
+        print(f"{name}: NetworkExtension {extensions} / App Group {groups or '无（正确）'}")
+        # 全能签自签证书没有自定义 App Group，带上这个权限 iOS 会拒绝启动扩展，
+        # 所以这里反而是「出现就该报错」。
+        if groups:
+            problems.append(f"{name} 不应再包含 App Group（自签证书没有该权限，扩展会起不来）")
         if name == "UsqueCFTunnel.entitlements" and "packet-tunnel-provider" not in extensions:
             problems.append("隧道扩展 entitlements 缺少 packet-tunnel-provider")
+
+    if "application-groups" in project:
+        problems.append("project.yml 仍声明 application-groups（会覆盖 entitlements 重新写回 App Group）")
 
     for token in ["com.lin.usquecf", "com.lin.usquecf.tunnel", "com.lin.usquecf.control"]:
         if token not in project:

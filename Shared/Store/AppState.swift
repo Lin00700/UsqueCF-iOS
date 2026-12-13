@@ -6,7 +6,7 @@ import Combine
 import FoundationNetworking
 #endif
 
-/// 全部可持久化状态。存成一份 JSON 放进 App Group，重签后仍能读回。
+/// 全部可持久化状态。存成一份 JSON 放进本机沙盒（Application Support），重签后仍能读回。
 struct PersistedState: Codable {
     var version: Int = 1
     var nodes: [ProxyNode] = []

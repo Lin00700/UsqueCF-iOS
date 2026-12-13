@@ -10,6 +10,8 @@ struct DiagnosticsView: View {
     @State private var mode: DiagMode = .standard
     @State private var showDeepConfirm = false
     @State private var logText = ""
+    @State private var extLogText: String?
+    @State private var extLogLoading = false
     @State private var shareItem: ShareItem?
     @State private var pingText: String?
 
@@ -28,6 +30,7 @@ struct DiagnosticsView: View {
         .onAppear {
             targetID = state.diagTargetID
             if logText.isEmpty { logText = AppLog.read() }
+            if extLogText == nil { Task { await refreshExtensionLog() } }
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
@@ -181,12 +184,29 @@ struct DiagnosticsView: View {
 
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                InkSectionHeader(title: "日志与导出", subtitle: "共享日志文件 \(AppLog.sizeBytes() / 1024) KB")
-                Spacer()
-            }
+            InkSectionHeader(title: "日志与导出",
+                             subtitle: "主 App 日志 \(AppLog.sizeBytes() / 1024) KB · 扩展日志走 XPC")
             ScrollView {
                 Text(logText.isEmpty ? "（暂无日志）" : logText)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(InkTheme.inkSoft)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 130)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(InkTheme.paperDeep.opacity(0.35)))
+
+            HStack {
+                Text("扩展日志（XPC 回传）").font(.caption.weight(.medium)).foregroundColor(InkTheme.ink)
+                Spacer()
+                if extLogLoading {
+                    ProgressView().controlSize(.mini)
+                } else if let extLogText {
+                    Text("\(extLogText.count) 字").font(.caption2.monospacedDigit()).foregroundColor(InkTheme.inkSoft)
+                }
+            }
+            ScrollView {
+                Text(extLogText ?? "点下面的「拉取扩展日志」，从隧道扩展的内存里取回 [ext] 日志。")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(InkTheme.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,6 +214,8 @@ struct DiagnosticsView: View {
             .frame(height: 150)
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 10).fill(InkTheme.paperDeep.opacity(0.35)))
+            Text("扩展日志不落盘：留存在扩展进程内存（最多 600 条 / 128 KB），重启扩展就重新计。")
+                .font(.caption2).foregroundColor(InkTheme.inkSoft)
 
             HStack(spacing: 10) {
                 Button {
@@ -210,12 +232,20 @@ struct DiagnosticsView: View {
                 }
                 .buttonStyle(.bordered)
                 Button {
-                    exportDiagnostics()
+                    Task { await refreshExtensionLog() }
+                } label: {
+                    Label(extLogLoading ? "拉取中…" : "拉取扩展日志", systemImage: "bolt.horizontal.circle").font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .disabled(extLogLoading)
+                Button {
+                    Task { await exportDiagnostics() }
                 } label: {
                     Label("导出诊断", systemImage: "square.and.arrow.up").font(.caption)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(InkTheme.cinnabar)
+                .disabled(extLogLoading)
             }
             Button {
                 exportConfig()
@@ -235,7 +265,14 @@ struct DiagnosticsView: View {
         diag.start(mode: selected, target: target)
     }
 
-    private func exportDiagnostics() {
+    private func refreshExtensionLog() async {
+        extLogLoading = true
+        let text = await vpn.extensionLog()
+        extLogText = text
+        extLogLoading = false
+    }
+
+    private func exportDiagnostics() async {
         let header = """
         UsqueCF 诊断报告
         时间：\(Date())
@@ -247,8 +284,11 @@ struct DiagnosticsView: View {
         \(diag.summary.detail)
 
         """
-        let body = header + LogSanitizer.sanitize(AppLog.read(limit: 80_000))
-        write(name: LogSanitizer.exportFileName(), text: body)
+        // 导出时再拉一次扩展日志，确保报告里是当前这一刻的 [ext] 日志。
+        let extLog = await vpn.extensionLog()
+        extLogText = extLog
+        let merged = DiagReport.merge(appLog: AppLog.read(limit: 80_000), extensionLog: extLog)
+        write(name: LogSanitizer.exportFileName(), text: header + LogSanitizer.sanitize(merged))
     }
 
     private func exportConfig() {

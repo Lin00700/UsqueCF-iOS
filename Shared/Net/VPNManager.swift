@@ -205,18 +205,61 @@ final class VPNManager: ObservableObject {
 
     /// 让扩展确认自己活着（消息通道可用）。
     func ping() async -> String {
+        await requestExtension("ping", emptyReply: "扩展无回执")
+    }
+
+    /// 通过 XPC 拉取隧道扩展的内存日志（没有 App Group 的唯一通道）。
+    /// 扩展没被系统拉起时，这里会给出明确提示，而不是一条空日志。
+    func extensionLog() async -> String {
+        let status = manager?.connection.status ?? .invalid
+        if status == .invalid {
+            return "扩展未运行：还没有创建 VPN 配置，先在首页连接一次。"
+        }
+        if status == .disconnected {
+            return "扩展未运行（隧道已断开）：扩展进程已被系统回收，连接后再拉取即可看到 [ext] 日志。"
+        }
+        return await requestExtension("log", emptyReply: "扩展无回执：扩展可能在启动中被系统杀掉，或没有回复消息通道。")
+    }
+
+    private func requestExtension(_ command: String, emptyReply: String, timeout: TimeInterval = 8) async -> String {
         guard let session = manager?.connection as? NETunnelProviderSession else {
-            return "扩展会话未就绪"
+            return "扩展会话未就绪（当前状态：\(statusText)）"
         }
         return await withCheckedContinuation { continuation in
+            // XPC 可能永远不回（扩展被杀或抛在启动阶段），加一个超时，避免诊断页一直转圈。
+            let once = ResumeOnce()
+            let finish: (String) -> Void = { text in
+                if once.claim() { continuation.resume(returning: text) }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                finish("扩展 \(Int(timeout)) 秒内无回执：扩展可能未被系统拉起，或已卡在启动阶段。")
+            }
             do {
-                try session.sendProviderMessage(Data("ping".utf8)) { data in
-                    let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? "扩展无回执"
-                    continuation.resume(returning: text)
+                try session.sendProviderMessage(Data(command.utf8)) { data in
+                    guard let data, !data.isEmpty,
+                          let text = String(data: data, encoding: .utf8) else {
+                        finish(emptyReply)
+                        return
+                    }
+                    finish(text)
                 }
             } catch {
-                continuation.resume(returning: "发送失败：" + error.localizedDescription)
+                finish("发送失败：" + error.localizedDescription)
             }
         }
+    }
+}
+
+/// 只允许第一个结果生效：XPC 回执与超时谁先到用谁。
+private final class ResumeOnce {
+    private let lock = NSLock()
+    private var used = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if used { return false }
+        used = true
+        return true
     }
 }

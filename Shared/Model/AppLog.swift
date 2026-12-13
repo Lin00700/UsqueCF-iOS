@@ -1,6 +1,8 @@
 import Foundation
 
-/// 共享日志文件：扩展写、App 读；超过上限自动截半，避免扩内存与占用无限增长。
+/// 主 App 自己的日志文件（只在本进程沙盒里，不再依赖 App Group）。
+/// 隧道扩展的 `[ext]` 日志不落盘，而是留在扩展内存里，由诊断页通过 XPC 拉取；
+/// 本文件超过上限时保留后半段，避免无限增长。
 enum AppLog {
     private static let lock = NSLock()
     private static let maxBytes = 256 * 1024
@@ -15,23 +17,15 @@ enum AppLog {
         lock.lock()
         defer { lock.unlock() }
         let url = AppEnv.logFileURL
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: url.path) {
-            try? Data().write(to: url)
+        var data = (try? Data(contentsOf: url)) ?? Data()
+        if let appended = line.data(using: .utf8) {
+            data.append(appended)
         }
-        guard let handle = try? FileHandle(forWritingTo: url) else { return }
-        defer { try? handle.close() }
-        if let size = try? handle.seekToEnd(), size > UInt64(maxBytes) {
-            // 截半：保留后半段，避免日志无限增长
-            if let data = try? Data(contentsOf: url), data.count > maxBytes / 2 {
-                let kept = data.suffix(maxBytes / 2)
-                try? kept.write(to: url)
-                _ = try? handle.seekToEnd()
-            }
+        if data.count > maxBytes {
+            // 截半：保留后半段（原子写，避免扩展/前台同时读时读到半截文件）
+            data = Data(data.suffix(maxBytes / 2))
         }
-        if let data = line.data(using: .utf8) {
-            try? handle.write(contentsOf: data)
-        }
+        try? data.write(to: url, options: .atomic)
         NSLog("UsqueCF %@: %@", tag, message)
     }
 
@@ -39,7 +33,7 @@ enum AppLog {
         lock.lock()
         defer { lock.unlock() }
         guard let data = try? Data(contentsOf: AppEnv.logFileURL), !data.isEmpty else {
-            return "（日志为空：扩展可能尚未启动，或系统刚回收了扩展进程）"
+            return "（主 App 日志为空：还没有记录，或刚刚被清空）"
         }
         let text = String(decoding: data, as: UTF8.self)
         if text.count > limit { return String(text.suffix(limit)) }
@@ -49,10 +43,12 @@ enum AppLog {
     static func clear() {
         lock.lock()
         defer { lock.unlock() }
-        try? Data().write(to: AppEnv.logFileURL)
+        try? Data().write(to: AppEnv.logFileURL, options: .atomic)
     }
 
     static func sizeBytes() -> Int {
-        (try? Data(contentsOf: AppEnv.logFileURL).count) ?? 0
+        lock.lock()
+        defer { lock.unlock() }
+        return (try? Data(contentsOf: AppEnv.logFileURL).count) ?? 0
     }
 }

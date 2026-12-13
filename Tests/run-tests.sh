@@ -20,7 +20,7 @@ mkdir -p "$BUILD"
 CORE="$ROOT/Shared"
 SOURCES="$CORE/Model/ProxyNode.swift $CORE/Model/HostValidator.swift $CORE/Model/Warp.swift \
 $CORE/Model/EndpointSubscription.swift $CORE/Model/RoutingRule.swift $CORE/Model/EncryptedDNS.swift \
-$CORE/Model/Scene.swift $CORE/Model/Diagnostics.swift $CORE/Model/LogSanitizer.swift $CORE/Model/AppEnv.swift \
+$CORE/Model/Scene.swift $CORE/Model/Diagnostics.swift $CORE/Model/DiagReport.swift $CORE/Model/LogSanitizer.swift $CORE/Model/AppEnv.swift \
 $CORE/Engine/SingBoxConfig.swift $CORE/Engine/ConfigBuilder.swift \
 $CORE/Net/Blake2s.swift $CORE/Net/WireGuardHandshake.swift $CORE/Net/WarpRegistrar.swift \
 $CORE/Net/EdgeOptimizer.swift \
